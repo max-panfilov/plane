@@ -25,6 +25,6 @@ The build compiles the web client with Plane's release Dockerfile and serves it 
 
 ## Publication and rollout
 
-Tag and push the verified image into the private Plane registry namespace. Record the returned registry digest and source SHA in the GitHub release. On the production host, pull that digest and deploy it as the Compose `web.image` using `up -d --no-deps --pull never web`. The workspace API, worker, scheduler and migrator share the upstream backend image for a frontend-only release.
+On CI, the release operator runs the reviewed `studio/publish-web.sh <merged-sha>` with publisher credentials. It verifies the registry manifest and image configuration against the tested image and prints a digest-pinned reference. Record the returned registry digest and source SHA in the GitHub release. On the production host, pull that digest and deploy it as the Compose `web.image` using `up -d --no-deps --pull never web`. The workspace API, worker, scheduler and migrator share the upstream backend image for a frontend-only release.
 
 Keep the production Caddyfile mount for the asset rate limit and the existing infrastructure image pins. Before rollout, save the previous image reference and Compose configuration. Verify the public page, the source link, the signed-in workspace header and its adjacent controls. To roll back a web-only release, restore the previous image reference and recreate only `web`. For an upstream release with database migrations, test against a restored snapshot and follow the full release backup and data-parity procedure.
