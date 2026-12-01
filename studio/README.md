@@ -1,0 +1,28 @@
+# Studio fork of Plane Community
+
+The default branch `studio` started at upstream `v1.5.1`. Target feature PRs at `max-panfilov/plane:studio`. Use a separate comparison branch for each upstream upgrade.
+
+    git remote add upstream https://github.com/makeplane/plane.git
+    git fetch upstream --tags
+    git fetch origin studio
+    git switch -c upgrade/<version> origin/studio
+    git merge --no-ff <upstream-release-tag>
+
+Resolve conflicts, review the release notes and Compose changes, update the pinned frontend base in `studio/Dockerfile.web`, and test the upgrade. Merge upstream update PRs with a merge commit to retain their ancestry. Build the production release from the resulting full commit. Use downstream release tags such as `v1.5.1-studio.1`.
+
+## Web builds
+
+Use the project's isolated rootless Docker engine on the trusted Linux CI host. Check out the exact reviewed commit in a clean checkout. In the repository root:
+
+    export STUDIO_REVISION=$(git rev-parse HEAD)
+    export STUDIO_IMAGE=plane-studio-web:$STUDIO_REVISION
+    docker buildx bake -f studio/docker-bake.hcl --load web
+    studio/check-web.sh "$STUDIO_IMAGE" "$STUDIO_REVISION"
+
+The build compiles the web client with Plane's release Dockerfile and serves it in the matching upstream runtime. Help → Source code links to the deployed commit. A successful PR build can be reported as the GitHub commit status `studio/web` on the tested SHA.
+
+## Publication and rollout
+
+Tag and push the verified image into the private Plane registry namespace. Record the returned registry digest and source SHA in the GitHub release. On the production host, pull that digest and deploy it as the Compose `web.image` using `up -d --no-deps --pull never web`. The workspace API, worker, scheduler and migrator share the upstream backend image for a frontend-only release.
+
+Keep the production Caddyfile mount for the asset rate limit and the existing infrastructure image pins. Before rollout, save the previous image reference and Compose configuration. Verify the public page, the source link, the signed-in workspace header and its adjacent controls. To roll back a web-only release, restore the previous image reference and recreate only `web`. For an upstream release with database migrations, test against a restored snapshot and follow the full release backup and data-parity procedure.
