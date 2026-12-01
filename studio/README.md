@@ -12,7 +12,9 @@ Resolve conflicts, review the release notes and Compose changes, update the pinn
 
 ## Web builds
 
-Use the project's isolated rootless Docker engine on the trusted Linux CI host. Check out the exact reviewed commit in a clean checkout. In the repository root:
+For a feature PR, review its full head SHA, then run `studio/check-revision.sh <sha>` from the operator checkout. This calls the dedicated CI account via SSH and reports the required `studio/web` status to GitHub. Run it again for the merged `studio` SHA before publishing. The CI SSH identity only accepts a full commit and the CI account has no production or registry publishing credentials. Build logs and the tested image ID are under `~/releases/<sha>/` on CI.
+
+To reproduce the build manually, use the project's isolated rootless Docker engine on the trusted Linux CI host. Check out the exact reviewed commit in a clean checkout. In the repository root:
 
     export STUDIO_REVISION=$(git rev-parse HEAD)
     export STUDIO_IMAGE=plane-studio-web:$STUDIO_REVISION
