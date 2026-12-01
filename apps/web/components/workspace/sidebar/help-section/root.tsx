@@ -65,6 +65,10 @@ export const HelpMenuRoot = observer(function HelpMenuRoot() {
             label={t("contact_sales")}
             onClick={() => window.open(TALK_TO_SALES_URL, "_blank", "noopener,noreferrer")}
           />
+          <MenuItem
+            label="Source code"
+            onClick={() => window.open("/studio-source.html", "_blank", "noopener,noreferrer")}
+          />
           <MenuSeparator />
           <MenuItem label={t("keyboard_shortcuts")} onClick={() => toggleShortcutsListModal(true)} />
           <MenuItem label={t("whats_new")} onClick={() => setProductUpdatesModalOpen(true)} />

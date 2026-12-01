@@ -56,4 +56,4 @@ Strings live in `packages/i18n/src/locales/<lang>/<namespace>.json`; `en` is the
 
 ## Pull requests
 
-Open PRs against `preview`. New `.py`, `.ts` and `.tsx` files need the `COPYRIGHT.txt` header (checked in CI, see `COPYRIGHT_CHECK.md`).
+In the Studio fork, open PRs against `max-panfilov/plane:studio` and follow [the fork release workflow](studio/README.md). For contributions to upstream, open PRs against `makeplane/plane:preview`. New `.py`, `.ts` and `.tsx` files need the `COPYRIGHT.txt` header (checked in CI, see `COPYRIGHT_CHECK.md`).

@@ -1,0 +1,11 @@
+# syntax=docker/dockerfile:1.7
+# Use the release's tested Caddy binary and health check.
+FROM makeplane/plane-frontend:v1.5.1@sha256:dc47b71df2f6099b71e0493cac94e2e5bf3a9ceef9abbe808fc55cb40d078eae
+ARG STUDIO_REVISION
+LABEL org.opencontainers.image.source="https://github.com/max-panfilov/plane" \
+      org.opencontainers.image.revision="$STUDIO_REVISION"
+RUN rm -rf /usr/share/caddy/html
+COPY --from=client /app/apps/web/build/client/ /usr/share/caddy/html/
+RUN test "${#STUDIO_REVISION}" -eq 40 && ! echo "$STUDIO_REVISION" | grep -q '[^0-9a-f]' && \
+    printf '<!doctype html><meta charset="utf-8"><title>Plane source code</title><p><a href="https://github.com/max-panfilov/plane/tree/%s">Source code for this build of Plane</a></p>\n' \
+        "$STUDIO_REVISION" > /usr/share/caddy/html/studio-source.html
