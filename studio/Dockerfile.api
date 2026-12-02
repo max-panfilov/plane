@@ -1,0 +1,7 @@
+# All Plane Python runtime dependencies come from the matching upstream release.
+FROM makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+ARG STUDIO_REVISION
+LABEL org.opencontainers.image.source="https://github.com/max-panfilov/plane" \
+      org.opencontainers.image.revision="$STUDIO_REVISION"
+COPY apps/api/plane/ /code/plane/
+COPY apps/api/migrations_lockfile.txt /code/migrations_lockfile.txt

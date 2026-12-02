@@ -41,10 +41,16 @@ The build compiles the web client with Plane's release Dockerfile and serves it 
 
 ## Publication and rollout
 
-On CI, the release operator runs the reviewed `studio/publish-web.sh <merged-sha>` with publisher credentials. It verifies the registry manifest and image configuration against the tested image and prints a digest-pinned reference. Record the returned registry digest and source SHA in the GitHub release. On the production host, pull that digest and deploy it as the Compose `web.image` using `up -d --no-deps --pull never web`. The workspace API, worker, scheduler and migrator share the upstream backend image for a frontend-only release.
+On CI, the release operator runs the reviewed `studio/publish-web.sh <merged-sha>` with publisher credentials. It verifies the registry manifest and image configuration against the tested image and prints a digest-pinned reference. Record the returned registry digest and source SHA in the GitHub release. On the production host, pull that digest and deploy it as the Compose `web.image` using `up -d --no-deps --pull never web`. For a frontend-only release, retain the deployed image digest for the API, worker, scheduler and migrator.
 
 Keep the production Caddyfile mount for the asset rate limit and the existing infrastructure image pins. Before rollout, save the previous image reference and Compose configuration. Verify the public page, the source link, the signed-in workspace header and its adjacent controls. To roll back a web-only release, restore the previous image reference and recreate only `web`. For an upstream release with database migrations, test against a restored snapshot and follow the full release backup and data-parity procedure.
 
 ## Identify the release in production
 
 Open **Help → Source code** in the workspace to see the exact deployed commit. Record the source SHA and registry manifest digest together in a downstream GitHub release. The [first Studio release](https://github.com/max-panfilov/plane/releases/tag/v1.5.1-studio.1) and its [feature PR](https://github.com/max-panfilov/plane/pull/1) are a worked example. A documentation-only merge updates the guide on GitHub and needs no production rollout.
+
+## Task time tracking
+
+The web client and Django API both ship for a time-tracking release. The API, workers, scheduler and migrator use the same backend image. The CI build runs the web artifact check and the PostgreSQL tests in `studio/check-time-api.sh`. Publish each verified component from the merged SHA with `studio/publish-web.sh <sha> web` and `studio/publish-web.sh <sha> api`. Record both digests. Rehearse migrations on a restored database before promoting the backend, then promote the web image. Preserve the previous references and the database backup for recovery.
+
+See the [worklog design](time-tracking.md) for timer switching, entry editing, access rules and the acceptance scenario.
