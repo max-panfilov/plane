@@ -8,5 +8,9 @@ from .views import ClockView, IssueTimeView
 
 urlpatterns = [
     path("me/", ClockView.as_view(), name="studio-active-time"),
-    path("workspaces/<slug:slug>/projects/<uuid:project_id>/issues/<uuid:pk>/", IssueTimeView.as_view(), name="studio-issue-time"),
+    path(
+        "workspaces/<slug:slug>/projects/<uuid:project_id>/issues/<uuid:pk>/",
+        IssueTimeView.as_view(),
+        name="studio-issue-time",
+    ),
 ]

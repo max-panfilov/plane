@@ -25,6 +25,7 @@ if [[ ! -s $release/tested.image-id ]] || [[ $(cat "$release/tested.image-id") !
   docker buildx bake -f studio/docker-bake.hcl --progress=plain --load web > "$release/build.log" 2>&1 || { tail -40 "$release/build.log" >&2; exit 1; }
 fi
 studio/check-web.sh "$STUDIO_IMAGE" "$revision"
+if [[ -x studio/check-time-api.sh ]]; then studio/check-time-api.sh "$revision"; fi
 docker image inspect --format '{{.Id}}' "$STUDIO_IMAGE" > "$release/tested.image-id.tmp"
 mv "$release/tested.image-id.tmp" "$release/tested.image-id"
 printf 'Verified %s at %s\n' "$revision" "$(cat "$release/tested.image-id")"

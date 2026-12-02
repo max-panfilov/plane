@@ -48,3 +48,9 @@ Keep the production Caddyfile mount for the asset rate limit and the existing in
 ## Identify the release in production
 
 Open **Help → Source code** in the workspace to see the exact deployed commit. Record the source SHA and registry manifest digest together in a downstream GitHub release. The [first Studio release](https://github.com/max-panfilov/plane/releases/tag/v1.5.1-studio.1) and its [feature PR](https://github.com/max-panfilov/plane/pull/1) are a worked example. A documentation-only merge updates the guide on GitHub and needs no production rollout.
+
+## Task time tracking
+
+The web client and Django API both ship for a time-tracking release. The API, workers, scheduler and migrator use the same backend image. The CI build runs the web artifact check and the PostgreSQL tests in `studio/check-time-api.sh`. Publish each verified component from the merged SHA with `studio/publish-web.sh <sha> web` and `studio/publish-web.sh <sha> api`. Record both digests. Rehearse migrations on a restored database before promoting the backend, then promote the web image. Preserve the previous references and the database backup for recovery.
+
+See the [worklog design](time-tracking.md) for timer switching, entry editing, access rules and the acceptance scenario.

@@ -29,7 +29,9 @@ class TimeEntry(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["author"], condition=Q(seconds__isnull=True), name="studio_one_active_timer"),
+            models.UniqueConstraint(
+                fields=["author"], condition=Q(seconds__isnull=True), name="studio_one_active_timer"
+            ),
             models.CheckConstraint(
                 condition=(
                     Q(started_at__isnull=False, stopped_at__isnull=True, seconds__isnull=True, deleted_at__isnull=True)
@@ -46,6 +48,7 @@ class Revision(models.Model):
     entry = models.ForeignKey(TimeEntry, on_delete=models.CASCADE, related_name="revisions")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     at = models.DateTimeField(auto_now_add=True)
+    actor_label = models.CharField(max_length=255, default="")
     action = models.CharField(max_length=24)
     version = models.PositiveIntegerField()
     before = models.JSONField(null=True)
@@ -57,9 +60,11 @@ class Revision(models.Model):
 
 class Mutation(models.Model):
     """Deduplicate lost responses without replaying another user's result."""
+
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     key = models.UUIDField()
     fingerprint = models.CharField(max_length=64)
+    result = models.JSONField(default=dict)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["actor", "key"], name="studio_time_operation")]

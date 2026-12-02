@@ -43,7 +43,9 @@ class TimeTrackingTests(TransactionTestCase):
 
     def post(self, issue, action, client=None, **data):
         path = self.path(issue) if issue else "/api/studio/time/me/"
-        return (client or self.client).post(path, {"operation_id": str(uuid4()), "action": action, **data}, format="json")
+        return (client or self.client).post(
+            path, {"operation_id": str(uuid4()), "action": action, **data}, format="json"
+        )
 
     def test_fractional_estimate_and_manual_audit(self):
         for hours, seconds in (("0.2", 720), ("0,5", 1800), ("0.70", 2520), (None, None)):
@@ -52,8 +54,9 @@ class TimeTrackingTests(TransactionTestCase):
         self.assertEqual(self.post(self.a, "estimate", hours="0.001").status_code, 400)
         key = str(uuid4())
         values = {"date": "2026-12-01", "seconds": 2700, "note": "draft", "operation_id": key}
-        self.assertEqual(self.post(self.a, "manual", **values).status_code, 200)
-        self.assertEqual(self.post(self.a, "manual", **values).status_code, 200)
+        saved = self.post(self.a, "manual", **values)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(self.post(self.a, "manual", **values).data, saved.data)
         row = TimeEntry.objects.get()
         self.assertEqual(self.post(self.a, "manual", **{**values, "seconds": 1}).status_code, 409)
         other = self.as_user(self.editor)
@@ -67,7 +70,9 @@ class TimeTrackingTests(TransactionTestCase):
         events = self.client.get(self.path(self.a) + "?history=1").data["history"]
         self.assertEqual([e["action"] for e in events], ["delete", "edit", "manual"])
         edits = Revision.objects.get(action="edit")
-        self.assertEqual((edits.actor_id, edits.before["seconds"], edits.after["seconds"]), (self.editor.id, 2700, 1800))
+        self.assertEqual(
+            (edits.actor_id, edits.before["seconds"], edits.after["seconds"]), (self.editor.id, 2700, 1800)
+        )
         row.refresh_from_db()
         self.assertEqual(row.author_id, self.owner.id)
 
@@ -92,6 +97,7 @@ class TimeTrackingTests(TransactionTestCase):
 
     def test_concurrent_starts(self):
         barrier = Barrier(2)
+
         def start(issue):
             close_old_connections()
             try:
@@ -99,6 +105,7 @@ class TimeTrackingTests(TransactionTestCase):
                 return self.post(issue, "start", client=self.as_user(self.owner), expected=None).status_code
             finally:
                 close_old_connections()
+
         with ThreadPoolExecutor(max_workers=2) as pool:
             codes = list(pool.map(start, [self.a, self.b]))
         self.assertEqual(sorted(codes), [200, 409])
@@ -124,3 +131,22 @@ class TimeTrackingTests(TransactionTestCase):
         Issue.objects.filter(pk=self.a.pk).update(created_by=self.editor)
         self.assertEqual(self.post(self.a, "start", client=guest).status_code, 200)
         self.assertEqual(guest.get(self.path(self.a).replace(str(self.project.pk), str(uuid4()))).status_code, 404)
+
+    def test_archive_closes_session_at_transition(self):
+        self.assertEqual(self.post(self.a, "start").status_code, 200)
+        self.a.archived_at = timezone.localdate()
+        self.a.save(update_fields=["archived_at"])
+        self.assertFalse(TimeEntry.objects.filter(seconds=None).exists())
+        self.assertEqual(Revision.objects.get(action="archived").actor_id, None)
+        self.assertFalse(self.client.get(self.path(self.a)).data["editable"])
+        self.assertEqual(self.post(self.a, "start").status_code, 403)
+
+    def test_workspace_admin_reuses_project_membership_rule(self):
+        WorkspaceMember.objects.filter(member=self.editor).update(role=20)
+        ProjectMember.objects.filter(member=self.editor).update(role=5)
+        self.project.guest_view_all_features = True
+        self.project.save(update_fields=["guest_view_all_features"])
+        editor = self.as_user(self.editor)
+        self.assertEqual(self.post(self.a, "estimate", client=editor, hours="0.5").status_code, 200)
+        ProjectMember.objects.filter(member=self.editor).update(is_active=False)
+        self.assertEqual(self.post(self.a, "estimate", client=editor, hours="1").status_code, 404)

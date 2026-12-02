@@ -12,7 +12,8 @@ import { useUser } from "@/hooks/store/user";
 import { clockPath, elapsed, TimeError, writeTime } from "./client";
 import { useTimeCopy } from "./copy";
 
-export const button = "rounded-md border border-subtle bg-surface-1 px-2 py-1 text-12 font-medium text-secondary hover:bg-layer-1 disabled:opacity-50";
+export const button =
+  "rounded-md border border-subtle bg-surface-1 px-2 py-1 text-12 font-medium text-secondary hover:bg-layer-1 disabled:opacity-50";
 export const input = "min-w-0 rounded-md border border-subtle bg-canvas px-2 py-1 text-13 text-primary";
 export const useClock = () => useContext(StoreContext).studioClock;
 
@@ -57,11 +58,31 @@ export const RunningClock = observer(function RunningClock() {
   }, [active?.id]);
   if (!active) return null;
   return (
-    <div aria-label={copy.title} className="flex min-w-0 shrink-0 items-center gap-1 rounded-md bg-layer-1 px-1 text-12">
-      <Link to={`/${active.slug}/browse/${active.key}/`} className="max-w-24 truncate font-medium text-primary" title={active.key}>{active.key}</Link>
+    <div
+      aria-label={copy.title}
+      className="flex min-w-0 shrink-0 items-center gap-1 rounded-md bg-layer-1 px-1 text-12"
+    >
+      <Link
+        to={`/${active.slug}/browse/${active.key}/`}
+        className="max-w-24 truncate font-medium text-primary"
+        title={active.key}
+      >
+        {active.key}
+      </Link>
       <span className="tabular-nums">{elapsed((now + clock.offset - Date.parse(active.started_at)) / 1000)}</span>
-      <button type="button" className={button} disabled={busy} onClick={() => void submit(clockPath, { action: "stop", expected: active.id })}>{copy.stop}</button>
-      {error && <span role="alert" className="max-w-40 text-11 text-danger-primary">{error}</span>}
+      <button
+        type="button"
+        className={button}
+        disabled={busy}
+        onClick={() => void submit(clockPath, { action: "stop", expected: active.id })}
+      >
+        {copy.stop}
+      </button>
+      {error && (
+        <span role="alert" className="max-w-40 text-11 text-danger-primary">
+          {error}
+        </span>
+      )}
     </div>
   );
 });
@@ -73,7 +94,9 @@ export const ClockSession = observer(function ClockSession() {
   useEffect(() => {
     if (!user) return;
     clock.connect(user);
-    const refresh = () => { if (!document.hidden) void clock.refresh(); };
+    const refresh = () => {
+      if (!document.hidden) void clock.refresh();
+    };
     const timer = setInterval(refresh, 15000);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
@@ -87,5 +110,9 @@ export const ClockSession = observer(function ClockSession() {
     };
   }, [user, clock]);
   if (!user || params.workspaceSlug || !clock.active) return null;
-  return <div className="fixed top-1 right-2 z-50"><RunningClock /></div>;
+  return (
+    <div className="fixed top-1 right-2 z-50">
+      <RunningClock />
+    </div>
+  );
 });

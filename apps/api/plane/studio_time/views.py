@@ -3,7 +3,6 @@
 # See the LICENSE file for details.
 
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.db.models import Sum
@@ -17,8 +16,18 @@ from plane.app.views.base import BaseAPIView
 
 from .models import Estimate, Revision, TimeEntry
 from .services import (
-    Conflict, active_data, active_entry, audit, begin_operation, check_expected, current_for_write,
-    entry_data, finish, get_issue_access, issue_access, name,
+    Conflict,
+    closure_reason,
+    active_data,
+    active_entry,
+    audit,
+    begin_operation,
+    check_expected,
+    current_for_write,
+    entry_data,
+    finish,
+    get_issue_access,
+    name,
 )
 
 
@@ -29,15 +38,17 @@ class EntryInput(serializers.Serializer):
 
 
 def page_rows(rows, request):
-    offset = serializers.IntegerField(min_value=0, max_value=2147483600).run_validation(request.query_params.get("offset", 0))
-    batch = list(rows[offset:offset + 31])
+    offset = serializers.IntegerField(min_value=0, max_value=2147483600).run_validation(
+        request.query_params.get("offset", 0)
+    )
+    batch = list(rows[offset : offset + 31])
     return batch[:30], offset + 30 if len(batch) > 30 else None
 
 
 class ClockView(BaseAPIView):
     def get(self, request):
         entry = active_entry(request.user)
-        if entry and not issue_access(request.user, entry.issue)[1]:
+        if entry and closure_reason(request.user, entry):
             entry = None
         return Response({"active": active_data(entry), "server_time": timezone.now()})
 
@@ -45,15 +56,17 @@ class ClockView(BaseAPIView):
     def post(self, request):
         if request.data.get("action") != "stop":
             raise ValidationError("Expected stop.")
-        if begin_operation(request):
+        expected = str(serializers.UUIDField().run_validation(request.data.get("expected")))
+        receipt, fresh = begin_operation(request)
+        if fresh:
             now = timezone.now()
-            entry = current_for_write(request.user, now)
-            if entry:
-                check_expected(entry, request.data.get("expected"))
-                finish(entry, now, request.user, "stop")
-            elif not request.data.get("expected"):
-                raise Conflict()
-        return Response({"ok": True})
+            entry = active_entry(request.user, lock=True)
+            check_expected(entry, expected)
+            reason = closure_reason(request.user, entry)
+            finish(entry, now, None if reason else request.user, reason or "stop")
+            receipt.result = {"ok": True, "entry_id": str(entry.pk), "version": entry.version}
+            receipt.save(update_fields=["result"])
+        return Response(receipt.result)
 
 
 class IssueTimeView(BaseAPIView):
@@ -63,32 +76,57 @@ class IssueTimeView(BaseAPIView):
             records, following = page_rows(
                 Revision.objects.filter(entry__issue=issue).select_related("actor").order_by("-at", "-id"), request
             )
-            return Response({"history": [
-                {"id": row.pk, "action": row.action, "at": row.at, "actor": name(row.actor),
-                 "before": row.before, "after": row.after} for row in records
-            ], "next": following})
+            return Response(
+                {
+                    "history": [
+                        {
+                            "id": row.pk,
+                            "action": row.action,
+                            "at": row.at,
+                            "actor": row.actor_label or name(row.actor),
+                            "actor_id": row.actor_id,
+                            "before": row.before,
+                            "after": row.after,
+                        }
+                        for row in records
+                    ],
+                    "next": following,
+                }
+            )
         finished = TimeEntry.objects.filter(issue=issue, deleted_at__isnull=True, seconds__isnull=False)
-        records, following = page_rows(finished.select_related("author").order_by("-work_date", "-created_at", "-id"), request)
-        return Response({
-            "key": f"{issue.project.identifier}-{issue.sequence_id}",
-            "estimate_seconds": Estimate.objects.filter(issue=issue).values_list("seconds", flat=True).first(),
-            "total_seconds": finished.aggregate(total=Sum("seconds", default=0))["total"],
-            "editable": editable, "entries": [entry_data(row) for row in records], "next": following,
-        })
+        records, following = page_rows(
+            finished.select_related("author").order_by("-work_date", "-created_at", "-id"), request
+        )
+        return Response(
+            {
+                "key": f"{issue.project.identifier}-{issue.sequence_id}",
+                "estimate_seconds": Estimate.objects.filter(issue=issue).values_list("seconds", flat=True).first(),
+                "total_seconds": finished.aggregate(total=Sum("seconds", default=0))["total"],
+                "editable": editable,
+                "entries": [entry_data(row) for row in records],
+                "next": following,
+            }
+        )
 
     @transaction.atomic
     def post(self, request, slug, project_id, pk):
-        fresh = begin_operation(request)
+        receipt, fresh = begin_operation(request)
         issue, _ = get_issue_access(request, slug, project_id, pk, write=True)
         if fresh:
-            self.apply(request, issue)
-        return Response({"ok": True})
+            entry = self.apply(request, issue)
+            receipt.result = {"ok": True}
+            if entry is not None:
+                receipt.result.update(entry_id=str(entry.pk), version=entry.version)
+            receipt.save(update_fields=["result"])
+        return Response(receipt.result)
 
     def apply(self, request, issue):
         data = request.data
         action = data.get("action")
         if action == "estimate":
-            if data.get("hours", "") is None:
+            if "hours" not in data:
+                raise ValidationError("Expected estimated hours.")
+            if data["hours"] is None or str(data["hours"]).strip() == "":
                 Estimate.objects.filter(issue=issue).delete()
             else:
                 hours = serializers.DecimalField(max_digits=8, decimal_places=2, min_value=Decimal(0)).run_validation(
@@ -100,15 +138,19 @@ class IssueTimeView(BaseAPIView):
         now = timezone.now()
         if action == "start":
             old = current_for_write(request.user, now)
-            check_expected(old, data.get("expected"))
+            expected = data.get("expected")
+            if expected is not None:
+                expected = str(serializers.UUIDField().run_validation(expected))
+            check_expected(old, expected)
             if old and old.issue_id == issue.pk:
-                return
+                return old
             if old:
                 finish(old, now, request.user, "switch")
-            entry = TimeEntry.objects.create(issue=issue, author=request.user, started_at=now,
-                work_date=now.astimezone(ZoneInfo(request.user.user_timezone)).date())
+            entry = TimeEntry.objects.create(
+                issue=issue, author=request.user, started_at=now, work_date=timezone.localdate(now)
+            )
             audit(entry, request.user, "start")
-            return
+            return entry
 
         if action not in ("manual", "edit", "delete"):
             raise ValidationError("Unknown time operation.")
@@ -119,14 +161,21 @@ class IssueTimeView(BaseAPIView):
             if action == "manual" and not values["seconds"]:
                 raise ValidationError("Enter a positive duration.")
         if action == "manual":
-            entry = TimeEntry.objects.create(issue=issue, author=request.user, work_date=values["date"],
-                                            seconds=values["seconds"], note=values["note"])
+            entry = TimeEntry.objects.create(
+                issue=issue,
+                author=request.user,
+                work_date=values["date"],
+                seconds=values["seconds"],
+                note=values["note"],
+            )
             audit(entry, request.user, "manual")
-            return
+            return entry
         entry_id = serializers.UUIDField().run_validation(data.get("entry_id"))
-        entry = get_object_or_404(TimeEntry.objects.select_for_update(), pk=entry_id, issue=issue,
-                                  seconds__isnull=False, deleted_at__isnull=True)
-        if entry.version != data.get("version"):
+        entry = get_object_or_404(
+            TimeEntry.objects.select_for_update(), pk=entry_id, issue=issue, seconds__isnull=False
+        )
+        version = serializers.IntegerField(min_value=1).run_validation(data.get("version"))
+        if entry.deleted_at or entry.version != version:
             raise Conflict("This entry was changed by another editor.")
         before = entry_data(entry)
         if action == "delete":
@@ -136,3 +185,4 @@ class IssueTimeView(BaseAPIView):
         entry.version += 1
         entry.save()
         audit(entry, request.user, action, before)
+        return entry
