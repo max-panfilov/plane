@@ -268,6 +268,14 @@ export const IssueTimePanel = observer(function IssueTimePanel({ workspaceSlug, 
           </>
         )}
       </div>
+      {clock.syncError && (
+        <div role="status">
+          {copy.unavailable}{" "}
+          <button type="button" className={button} onClick={() => void clock.refresh(true)}>
+            {copy.retry}
+          </button>
+        </div>
+      )}
       {error && (
         <span role="alert" className="text-danger-primary">
           {error}

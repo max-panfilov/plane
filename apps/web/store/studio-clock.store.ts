@@ -5,12 +5,13 @@
  */
 
 import { makeAutoObservable, runInAction } from "mobx";
-import { clockPath, readTime, TimeError, type Active, type ClockData } from "@/components/studio-time/client";
+import { readClock, TimeError, type Active } from "@/components/studio-time/client";
 
 export class StudioClockStore {
   active: Active | null = null;
   offset = 0;
   ready = false;
+  syncError = false;
   generation = 0;
   user: string | null = null;
   private sequence = 0;
@@ -40,6 +41,7 @@ export class StudioClockStore {
     this.pending = null;
     this.user = null;
     this.ready = false;
+    this.syncError = false;
     this.active = null;
   }
   refresh(force = false): Promise<void> {
@@ -54,18 +56,20 @@ export class StudioClockStore {
   }
   private async readClock(seq: number) {
     try {
-      const result = await readTime<ClockData>(clockPath);
+      const result = await readClock(this.user!);
       if (seq !== this.sequence) return;
       runInAction(() => {
         if (this.active?.id !== result.active?.id) this.generation++;
         this.active = result.active;
         this.offset = Date.parse(result.server_time) - Date.now();
         this.ready = true;
+        this.syncError = false;
       });
     } catch (error) {
       if (seq !== this.sequence) return;
       runInAction(() => {
         this.ready = false;
+        this.syncError = true;
         if (error instanceof TimeError && [401, 403].includes(error.status)) this.active = null;
       });
     }

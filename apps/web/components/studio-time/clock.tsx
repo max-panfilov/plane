@@ -74,11 +74,16 @@ export const RunningClock = observer(function RunningClock() {
       <button
         type="button"
         className={button}
-        disabled={busy}
+        disabled={busy || !clock.ready}
         onClick={() => void submit(clockPath, { action: "stop", expected: active.id })}
       >
         {copy.stop}
       </button>
+      {clock.syncError && (
+        <button type="button" className={button} title={copy.unavailable} onClick={() => void clock.refresh(true)}>
+          {copy.retry}
+        </button>
+      )}
       {error && (
         <span role="alert" className="max-w-40 text-11 text-danger-primary">
           {error}

@@ -14,7 +14,7 @@ from rest_framework.response import Response
 
 from plane.app.views.base import BaseAPIView
 
-from .models import Estimate, Revision, TimeEntry
+from .models import Estimate, Mutation, Revision, TimeEntry
 from .services import (
     Conflict,
     closure_reason,
@@ -50,7 +50,11 @@ class ClockView(BaseAPIView):
         entry = active_entry(request.user)
         if entry and closure_reason(request.user, entry):
             entry = None
-        return Response({"active": active_data(entry), "server_time": timezone.now()})
+        keys = serializers.ListField(child=serializers.UUIDField(), max_length=32).run_validation(
+            request.query_params.getlist("operation")
+        )
+        confirmed = Mutation.objects.filter(actor=request.user, key__in=keys).values_list("key", flat=True)
+        return Response({"active": active_data(entry), "server_time": timezone.now(), "confirmed": list(confirmed)})
 
     @transaction.atomic
     def post(self, request):

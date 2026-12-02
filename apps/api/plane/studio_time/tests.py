@@ -57,6 +57,9 @@ class TimeTrackingTests(TransactionTestCase):
         saved = self.post(self.a, "manual", **values)
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(self.post(self.a, "manual", **values).data, saved.data)
+        receipts = "/api/studio/time/me/?operation=" + key
+        self.assertEqual([str(item) for item in self.client.get(receipts).data["confirmed"]], [key])
+        self.assertEqual(self.as_user(self.editor).get(receipts).data["confirmed"], [])
         row = TimeEntry.objects.get()
         self.assertEqual(self.post(self.a, "manual", **{**values, "seconds": 1}).status_code, 409)
         other = self.as_user(self.editor)

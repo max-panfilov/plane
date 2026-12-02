@@ -7,7 +7,7 @@
 import { API_BASE_URL } from "@plane/constants";
 
 export type Active = { id: string; issue_id: string; key: string; slug: string; started_at: string };
-export type ClockData = { active: Active | null; server_time: string };
+export type ClockData = { active: Active | null; server_time: string; confirmed: string[] };
 export type Entry = {
   id: string;
   author: string | null;
@@ -57,12 +57,66 @@ export async function readTime<T>(path: string): Promise<T> {
   return res.json();
 }
 
-// Retain the operation ID across a lost response and a reload, without storing the note.
+// A pending intent is shared between tabs. Only its fingerprint and UUID are persisted.
+const memory = new Map<string, string>();
+const prefix = (user: string) => "studio.time." + user + ".";
+
+function pendingId(key: string) {
+  try {
+    return localStorage.getItem(key) || memory.get(key);
+  } catch {
+    return memory.get(key);
+  }
+}
+
+function forget(key: string, id: string) {
+  if (pendingId(key) !== id) return;
+  memory.delete(key);
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* Storage may be disabled. */
+  }
+}
+
+export function pendingOperations(user: string) {
+  const keys = new Set(memory.keys());
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix(user))) keys.add(key);
+    }
+  } catch {
+    /* The in-memory intents still work. */
+  }
+  return [...keys]
+    .filter((key) => key.startsWith(prefix(user)))
+    .map((key) => ({ key, id: pendingId(key) }))
+    .filter((op): op is { key: string; id: string } => !!op.id && /^[a-f0-9-]{36}$/.test(op.id));
+}
+
+export async function readClock(user: string): Promise<ClockData> {
+  const pending = pendingOperations(user).slice(0, 32);
+  const query = new URLSearchParams(pending.map((op) => ["operation", op.id]));
+  const result = await readTime<ClockData>(clockPath + (pending.length ? "?" + query : ""));
+  for (const op of pending) if (result.confirmed.includes(op.id)) forget(op.key, op.id);
+  return result;
+}
+
 export async function writeTime(user: string, path: string, body: Record<string, unknown>) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([user, path, body])));
-  const key = "studio.time." + Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, "0")).join("");
-  const id = sessionStorage.getItem(key) || crypto.randomUUID();
-  sessionStorage.setItem(key, id);
+  const key = prefix(user) + Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, "0")).join("");
+  const reserve = () => {
+    const id = pendingId(key) || crypto.randomUUID();
+    memory.set(key, id);
+    try {
+      localStorage.setItem(key, id);
+    } catch {
+      /* Retain the intent in memory. */
+    }
+    return id;
+  };
+  const id = navigator.locks ? await navigator.locks.request(key, reserve) : reserve();
   const payload = JSON.stringify({ ...body, user_id: user, operation_id: id });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -76,14 +130,14 @@ export async function writeTime(user: string, path: string, body: Record<string,
       if (!res.ok) throw new TimeError(res.status);
       const receipt = await res.json();
       if (receipt.ok !== true) throw new Error("Missing time tracking receipt");
-      sessionStorage.removeItem(key);
+      forget(key, id);
       return;
     } catch (error) {
-      if (error instanceof TimeError && error.status < 500) {
-        sessionStorage.removeItem(key);
+      if (error instanceof TimeError && error.status < 500 && ![408, 425, 429].includes(error.status)) {
+        forget(key, id);
         throw error;
       }
-      if (attempt === 1) throw error;
+      if (attempt === 1 || (error instanceof TimeError && error.status === 429)) throw error;
     }
   }
 }
