@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { IssueTimePanel } from "@/components/studio-time/panel";
 import { observer } from "mobx-react";
 // plane imports
 import { DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
@@ -146,6 +147,9 @@ export const IssueDetailMetaRow = observer(function IssueDetailMetaRow(props: Pr
             tooltipHeading={t("common.order_by.due_date")}
           />
         </div>
+      </div>
+      <div className="mt-2 ml-3">
+        <IssueTimePanel key={issueId} workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
       </div>
     </div>
   );

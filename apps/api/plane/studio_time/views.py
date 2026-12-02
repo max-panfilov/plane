@@ -1,4 +1,4 @@
-# Copyright (c) Studio fork contributors
+# Copyright (c) 2023-present Plane Software, Inc. and contributors
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
@@ -54,7 +54,7 @@ class ClockView(BaseAPIView):
 
     @transaction.atomic
     def post(self, request):
-        if request.data.get("action") != "stop":
+        if not isinstance(request.data, dict) or request.data.get("action") != "stop":
             raise ValidationError("Expected stop.")
         expected = str(serializers.UUIDField().run_validation(request.data.get("expected")))
         receipt, fresh = begin_operation(request)

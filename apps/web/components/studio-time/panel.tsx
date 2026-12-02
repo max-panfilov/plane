@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Studio fork contributors
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
@@ -176,7 +176,7 @@ export const IssueTimePanel = observer(function IssueTimePanel({ workspaceSlug, 
   const clock = useClock();
   const user = useUser().data?.id;
   const path = issuePath(workspaceSlug, projectId, issueId);
-  const [tab, setTab] = useState<"entries" | "history">("entries");
+  const [tab, setTab] = useState<"entries" | "history" | null>(null);
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState<Entry | "manual" | null>(null);
   const { busy, error, submit } = useTimeMutation();
@@ -286,7 +286,7 @@ export const IssueTimePanel = observer(function IssueTimePanel({ workspaceSlug, 
             type="button"
             className={button}
             aria-pressed={tab === item}
-            onClick={() => changeTab(item)}
+            onClick={() => changeTab(tab === item ? null : item)}
           >
             {copy[item]}
           </button>
@@ -347,7 +347,7 @@ export const IssueTimePanel = observer(function IssueTimePanel({ workspaceSlug, 
         ) : (
           <p className="text-secondary">{copy.noHistory}</p>
         ))}
-      {(offset > 0 || following != null) && (
+      {tab && (offset > 0 || following != null) && (
         <div className="flex gap-2">
           <button
             type="button"

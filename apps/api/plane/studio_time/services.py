@@ -1,4 +1,4 @@
-# Copyright (c) Studio fork contributors
+# Copyright (c) 2023-present Plane Software, Inc. and contributors
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
@@ -59,15 +59,13 @@ def get_issue_access(request, slug, project_id, pk, *, write=False):
     visible, editable = issue_access(request.user, issue)
     if not visible:
         raise NotFound()
-    if write and not editable:
-        raise PermissionDenied()
     loggable = not (
         issue.archived_at
         or issue.project.archived_at
         or issue.is_draft
         or (issue.state and issue.state.group == "triage")
     )
-    if write and not loggable:
+    if write and not (editable and loggable):
         raise PermissionDenied()
     return issue, editable and loggable
 
@@ -138,6 +136,10 @@ def active_data(entry):
 
 def begin_operation(request):
     """Called inside atomic(). Serialize commands from different devices for this person."""
+    if not isinstance(request.data, dict):
+        raise ValidationError("Expected an object.")
+    if str(request.data.get("user_id", request.user.pk)) != str(request.user.pk):
+        raise PermissionDenied()
     User.objects.select_for_update().only("id").get(pk=request.user.pk)
     try:
         key = UUID(str(request.data.get("operation_id", "")))

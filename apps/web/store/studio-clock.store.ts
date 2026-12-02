@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Studio fork contributors
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
@@ -60,8 +60,9 @@ export class StudioClockStore {
     this.generation++;
     void this.refresh();
   }
-  changed() {
+  async changed() {
     this.channel?.postMessage("changed");
-    this.update();
+    this.generation++;
+    await this.refresh();
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Studio fork contributors
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
@@ -63,7 +63,7 @@ export async function writeTime(user: string, path: string, body: Record<string,
   const key = "studio.time." + Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, "0")).join("");
   const id = sessionStorage.getItem(key) || crypto.randomUUID();
   sessionStorage.setItem(key, id);
-  const payload = JSON.stringify({ ...body, operation_id: id });
+  const payload = JSON.stringify({ ...body, user_id: user, operation_id: id });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await fetch(API_BASE_URL + path, {
@@ -74,6 +74,8 @@ export async function writeTime(user: string, path: string, body: Record<string,
         signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) throw new TimeError(res.status);
+      const receipt = await res.json();
+      if (receipt.ok !== true) throw new Error("Missing time tracking receipt");
       sessionStorage.removeItem(key);
       return;
     } catch (error) {
