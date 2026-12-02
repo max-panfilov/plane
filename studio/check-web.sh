@@ -14,3 +14,6 @@ docker run --rm --network none --entrypoint sh "$image" -eu -c '
   done < /tmp/headers
   grep -lF "/studio-source.html" assets/*.js >/dev/null
 ' sh "$revision"
+
+docker run --rm --network none -v "$PWD:/src:ro" -w /src node:22-alpine \
+  node --experimental-strip-types --test studio/tests/worklog-timeline.test.mjs

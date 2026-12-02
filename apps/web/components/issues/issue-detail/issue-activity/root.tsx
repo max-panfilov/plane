@@ -24,6 +24,8 @@ import { IssueActivityCommentRoot } from "./activity-comment-root";
 import type { TActivityTab } from "./activity-tabs";
 import { ActivityTabs, getActivityTabId, getActivityTabPanelId } from "./activity-tabs";
 import { useWorkItemCommentOperations } from "./helper";
+import { TimeEntries } from "@/components/studio-time/entries";
+import { useTimeCopy } from "@/components/studio-time/copy";
 import { ActivitySortRoot } from "./sort-root";
 import { ActivityFilterRoot } from "./filter-root";
 
@@ -35,7 +37,7 @@ type TIssueActivity = {
   isIntakeIssue?: boolean;
 };
 
-type TActivityTabKey = "all" | "activity" | "comment";
+type TActivityTabKey = "all" | "activity" | "comment" | "time";
 
 const DEFAULT_ACTIVITY_TAB: TActivityTabKey = "all";
 
@@ -44,6 +46,7 @@ const ACTIVITY_TAB_FILTERS: Record<TActivityTabKey, TActivityFilters[]> = {
   all: defaultActivityFilters,
   activity: [EActivityFilterType.ACTIVITY, EActivityFilterType.STATE, EActivityFilterType.ASSIGNEE],
   comment: [EActivityFilterType.COMMENT],
+  time: [],
 };
 
 const isActivityTabKey = (key: string | null | undefined): key is TActivityTabKey =>
@@ -60,6 +63,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
   const { workspaceSlug, projectId, issueId, disabled = false, isIntakeIssue = false } = props;
   // i18n
   const { t } = useTranslation();
+  const timeCopy = useTimeCopy();
   // hooks
   const { setValue: setFilterValue, storedValue: selectedFilters } = useLocalStorage(
     "issue_activity_filters",
@@ -80,7 +84,11 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
     { key: "activity", label: t("common.activity") },
     { key: "comment", label: t("common.comments") },
   ];
-  const activeTabKey = isActivityTabKey(storedActiveTabKey) ? storedActiveTabKey : DEFAULT_ACTIVITY_TAB;
+  if (!isIntakeIssue) activityTabs.push({ key: "time", label: timeCopy.entries });
+  const activeTabKey =
+    isActivityTabKey(storedActiveTabKey) && !(isIntakeIssue && storedActiveTabKey === "time")
+      ? storedActiveTabKey
+      : DEFAULT_ACTIVITY_TAB;
   const activeTabFilters = ACTIVITY_TAB_FILTERS[activeTabKey];
   // Filters chosen in the filter menu, narrowed to the active tab. Falls back to the whole tab when
   // none of the chosen filters belong to it, so a tab never renders empty because of another tab's choice.
@@ -121,7 +129,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
   if (!project) return <></>;
 
   const tabPanelId = getActivityTabPanelId(tabIdPrefix);
-  const showCommentBox = !disabled && activeTabKey !== "activity";
+  const showCommentBox = !disabled && (activeTabKey === "all" || activeTabKey === "comment");
 
   return (
     <div className="py-8">
@@ -132,18 +140,20 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
         idPrefix={tabIdPrefix}
         ariaLabel={t("common.activity")}
         actionsElement={
-          <>
-            {activeTabFilters.length > 1 && (
-              <ActivityFilterRoot
-                selectedFilters={effectiveFilters}
-                toggleFilter={toggleFilter}
-                isIntakeIssue={isIntakeIssue}
-                projectId={projectId}
-                filterKeys={activeTabFilters}
-              />
-            )}
-            <ActivitySortRoot sortOrder={sortOrder || E_SORT_ORDER.ASC} toggleSort={toggleSortOrder} />
-          </>
+          activeTabKey !== "time" && (
+            <>
+              {activeTabFilters.length > 1 && (
+                <ActivityFilterRoot
+                  selectedFilters={effectiveFilters}
+                  toggleFilter={toggleFilter}
+                  isIntakeIssue={isIntakeIssue}
+                  projectId={projectId}
+                  filterKeys={activeTabFilters}
+                />
+              )}
+              <ActivitySortRoot sortOrder={sortOrder || E_SORT_ORDER.ASC} toggleSort={toggleSortOrder} />
+            </>
+          )
         }
       />
 
@@ -154,23 +164,27 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
         aria-labelledby={getActivityTabId(tabIdPrefix, activeTabKey)}
         className="flex flex-col gap-5 py-6"
       >
-        <div className="min-h-[200px]">
-          <div className="space-y-3">
-            {showCommentBox && sortOrder === E_SORT_ORDER.DESC && renderCommentCreationBox}
-            <IssueActivityCommentRoot
-              projectId={projectId}
-              workspaceSlug={workspaceSlug}
-              isIntakeIssue={isIntakeIssue}
-              issueId={issueId}
-              selectedFilters={effectiveFilters}
-              activityOperations={activityOperations}
-              showAccessSpecifier={!!project.anchor}
-              disabled={disabled}
-              sortOrder={sortOrder || E_SORT_ORDER.ASC}
-            />
-            {showCommentBox && sortOrder === E_SORT_ORDER.ASC && renderCommentCreationBox}
+        {activeTabKey === "time" ? (
+          <TimeEntries key={issueId} workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
+        ) : (
+          <div className="min-h-[200px]">
+            <div className="space-y-3">
+              {showCommentBox && sortOrder === E_SORT_ORDER.DESC && renderCommentCreationBox}
+              <IssueActivityCommentRoot
+                projectId={projectId}
+                workspaceSlug={workspaceSlug}
+                isIntakeIssue={isIntakeIssue}
+                issueId={issueId}
+                selectedFilters={effectiveFilters}
+                activityOperations={activityOperations}
+                showAccessSpecifier={!!project.anchor}
+                disabled={disabled}
+                sortOrder={sortOrder || E_SORT_ORDER.ASC}
+              />
+              {showCommentBox && sortOrder === E_SORT_ORDER.ASC && renderCommentCreationBox}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
