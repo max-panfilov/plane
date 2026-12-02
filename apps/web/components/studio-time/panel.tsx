@@ -68,13 +68,17 @@ function EntryForm({
         }
         setInvalid(false);
         if (
-          await submit(path, {
-            action: entry ? "edit" : "manual",
-            ...(entry ? { entry_id: entry.id, version: entry.version } : {}),
-            date: day,
-            seconds,
-            note,
-          })
+          await submit(
+            path,
+            {
+              action: entry ? "edit" : "manual",
+              ...(entry ? { entry_id: entry.id, version: entry.version } : {}),
+              date: day,
+              seconds,
+              note,
+            },
+            close
+          )
         )
           close();
       }}

@@ -14,10 +14,15 @@ export class StudioClockStore {
   generation = 0;
   user: string | null = null;
   private sequence = 0;
+  private pending: Promise<void> | null = null;
   private channel: BroadcastChannel | null = null;
 
   constructor() {
-    makeAutoObservable<this, "channel" | "sequence">(this, { channel: false, sequence: false }, { autoBind: true });
+    makeAutoObservable<this, "channel" | "sequence" | "pending">(
+      this,
+      { channel: false, sequence: false, pending: false },
+      { autoBind: true }
+    );
   }
   connect(user: string) {
     this.disconnect();
@@ -32,13 +37,22 @@ export class StudioClockStore {
     this.channel?.close();
     this.channel = null;
     this.sequence++;
+    this.pending = null;
     this.user = null;
     this.ready = false;
     this.active = null;
   }
-  async refresh() {
-    if (!this.user) return;
+  refresh(force = false): Promise<void> {
+    if (!this.user) return Promise.resolve();
+    if (this.pending && !force) return this.pending;
     const seq = ++this.sequence;
+    const request = this.readClock(seq).finally(() => {
+      if (this.sequence === seq) this.pending = null;
+    });
+    this.pending = request;
+    return request;
+  }
+  private async readClock(seq: number) {
     try {
       const result = await readTime<ClockData>(clockPath);
       if (seq !== this.sequence) return;
@@ -58,11 +72,11 @@ export class StudioClockStore {
   }
   update() {
     this.generation++;
-    void this.refresh();
+    void this.refresh(true);
   }
   async changed() {
     this.channel?.postMessage("changed");
     this.generation++;
-    await this.refresh();
+    await this.refresh(true);
   }
 }

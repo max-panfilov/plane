@@ -23,7 +23,7 @@ export function useTimeMutation() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  async function submit(path: string, body: Record<string, unknown>) {
+  async function submit(path: string, body: Record<string, unknown>, onConflict?: () => void) {
     if (!clock.user || lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -34,6 +34,7 @@ export function useTimeMutation() {
       return true;
     } catch (e) {
       setError(e instanceof TimeError && e.status === 409 ? copy.conflict : copy.failed);
+      if (e instanceof TimeError && e.status === 409) onConflict?.();
       clock.update();
       return false;
     } finally {
