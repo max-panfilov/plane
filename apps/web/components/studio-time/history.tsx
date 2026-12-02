@@ -25,7 +25,7 @@ export function useTimeHistory(path: string, enabled: boolean) {
       return [path, user, "activity-history", previous?.next ?? 0];
     },
     ([url, , , offset]: [string, string, string, number]) => readTime<History>(`${url}?history=1&offset=${offset}`),
-    { revalidateAll: true }
+    { revalidateAll: true, refreshInterval: 30000 }
   );
   const { mutate } = result;
   useEffect(() => {

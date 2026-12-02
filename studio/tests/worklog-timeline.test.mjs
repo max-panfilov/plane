@@ -31,3 +31,21 @@ test("overlapping history pages contribute each event once", () => {
     [3, 2, 1]
   );
 });
+
+test("preserve database timestamp precision and reverse exact ties consistently", () => {
+  const events = [{ ...native[0], created_at: "2026-12-02T09:00:00.001550Z" }];
+  const audits = [
+    { id: 5, at: "2026-12-02T09:00:00.001420Z" },
+    { id: 4, at: events[0].created_at },
+    { id: 3, at: "2026-12-02T09:00:00.001559Z" },
+  ];
+  const ids = ["time-5", "n1", "time-4", "time-3"];
+  assert.deepEqual(
+    mergeTimeHistory(events, audits, "asc").map((row) => row.id),
+    ids
+  );
+  assert.deepEqual(
+    mergeTimeHistory(events, audits, "desc").map((row) => row.id),
+    ids.toReversed()
+  );
+});

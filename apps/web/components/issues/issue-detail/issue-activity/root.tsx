@@ -165,7 +165,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
         className="flex flex-col gap-5 py-6"
       >
         {activeTabKey === "time" ? (
-          <TimeEntries key={issueId} {...{ workspaceSlug, projectId, issueId }} />
+          <TimeEntries key={issueId} workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
         ) : (
           <div className="min-h-[200px]">
             <div className="space-y-3">
