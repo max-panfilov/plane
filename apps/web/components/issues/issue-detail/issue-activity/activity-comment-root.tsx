@@ -17,6 +17,11 @@ import { CommentCard } from "@/components/comments/card/root";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // local imports
 import { IssueActivityItem } from "./activity/activity-list";
+import { issuePath } from "@/components/studio-time/client";
+import { button } from "@/components/studio-time/clock";
+import { useTimeCopy } from "@/components/studio-time/copy";
+import { TimeRevision, useTimeHistory } from "@/components/studio-time/history";
+import { mergeTimeHistory } from "@/components/studio-time/timeline";
 import { IssueActivityLoader } from "./loader";
 
 type TIssueActivityCommentRoot = {
@@ -53,11 +58,30 @@ export const IssueActivityCommentRoot = observer(function IssueActivityCommentRo
   // derived values
   const activityAndComments = getActivityAndCommentsByIssueId(issueId, sortOrder);
 
+  const includeTime = !isIntakeIssue && selectedFilters.includes(EActivityFilterType.ACTIVITY);
+  const history = useTimeHistory(issuePath(workspaceSlug, projectId, issueId), includeTime);
+  const copy = useTimeCopy();
   if (!activityAndComments) return <IssueActivityLoader />;
 
   const filteredActivityAndComments = filterActivityOnSelectedFilters(activityAndComments, selectedFilters);
 
-  if (filteredActivityAndComments.length <= 0) {
+  const rows = mergeTimeHistory(
+    filteredActivityAndComments,
+    includeTime && !history.error ? (history.data ?? []) : [],
+    sortOrder
+  );
+  const retry =
+    includeTime && history.error && ![401, 403, 404].includes(history.error.status) ? (
+      <div role="status">
+        {copy.unavailable}{" "}
+        <button type="button" className={button} onClick={() => void history.mutate()}>
+          {copy.retry}
+        </button>
+      </div>
+    ) : null;
+  if (!rows.length) {
+    if (retry) return retry;
+    if (includeTime && history.isLoading) return <IssueActivityLoader />;
     const isCommentsOnly = selectedFilters.every((filter) => filter === EActivityFilterType.COMMENT);
     return (
       <div className="py-6">
@@ -70,12 +94,17 @@ export const IssueActivityCommentRoot = observer(function IssueActivityCommentRo
   }
 
   // the last entry ends the timeline rail
-  const getEnds = (index: number) =>
-    index === filteredActivityAndComments.length - 1 ? "bottom" : index === 0 ? "top" : undefined;
+  const getEnds = (index: number) => (index === rows.length - 1 ? "bottom" : index === 0 ? "top" : undefined);
 
   return (
     <div>
-      {filteredActivityAndComments.map((activityComment, index) => {
+      {retry}
+      {rows.map((activityComment, index) => {
+        if (activityComment.activity_type === "TIME_REVISION") {
+          return (
+            <TimeRevision key={activityComment.id} row={activityComment.revision} last={index === rows.length - 1} />
+          );
+        }
         const comment = getCommentById(activityComment.id);
         return activityComment.activity_type === "COMMENT" ? (
           <CommentCard
