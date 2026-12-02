@@ -7,16 +7,10 @@
 import type { TIssueActivityComment } from "@plane/types";
 import type { Audit, History } from "./client";
 
-export async function collectRevisions(readPage: (offset: number) => Promise<History>) {
+export function distinctRevisions(pages: History[]) {
   const rows = new Map<number, Audit>();
-  let offset = 0;
-  while (true) {
-    const page = await readPage(offset);
-    for (const row of page.history) rows.set(row.id, row);
-    if (page.next == null) return [...rows.values()];
-    if (page.next <= offset) throw new Error("Invalid worklog history cursor");
-    offset = page.next;
-  }
+  for (const page of pages) for (const row of page.history) rows.set(row.id, row);
+  return [...rows.values()];
 }
 
 export function mergeTimeHistory(native: TIssueActivityComment[], revisions: Audit[], order: "asc" | "desc") {
@@ -32,6 +26,6 @@ export function mergeTimeHistory(native: TIssueActivityComment[], revisions: Aud
     const difference = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
     if (difference) return difference * direction;
     if ("revision" in a && "revision" in b) return (a.revision.id - b.revision.id) * direction;
-    return 0;
+    return (Number("revision" in a) - Number("revision" in b)) * direction;
   });
 }

@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect } from "react";
-import useSWR from "swr";
+import { useEffect, useRef } from "react";
+import useSWRInfinite from "swr/infinite";
 import { ActivityTimelineItem, ActivityTimelineTimestamp } from "@plane/blocks/activity";
 import { TimeTrackingOutline } from "@makeplane/propel/icons";
 import { calculateTimeAgo, renderFormattedDate, renderFormattedTime } from "@plane/utils";
@@ -14,17 +14,23 @@ import { useClock } from "./clock";
 import { readTime, type Audit, type History } from "./client";
 import { useTimeCopy } from "./copy";
 import { EntrySnapshot } from "./entries";
-import { collectRevisions } from "./timeline";
 
 export function useTimeHistory(path: string, enabled: boolean) {
   const user = useUser().data?.id;
   const revision = useClock().generation;
-  const result = useSWR(user && enabled ? [path, user, "activity-history"] : null, ([url]) =>
-    collectRevisions((offset) => readTime<History>(`${url}?history=1&offset=${offset}`))
+  const lastRevision = useRef(revision);
+  const result = useSWRInfinite<History>(
+    (_index, previous: History | null) => {
+      if (!user || !enabled || (previous && previous.next === null)) return null;
+      return [path, user, "activity-history", previous?.next ?? 0];
+    },
+    ([url, , , offset]: [string, string, string, number]) => readTime<History>(`${url}?history=1&offset=${offset}`),
+    { revalidateAll: true }
   );
   const { mutate } = result;
   useEffect(() => {
-    if (enabled && revision) void mutate();
+    if (enabled && revision !== lastRevision.current) void mutate();
+    lastRevision.current = revision;
   }, [enabled, revision, mutate]);
   return result;
 }

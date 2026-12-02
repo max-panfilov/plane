@@ -135,7 +135,14 @@ export const TimeEntries = observer(function TimeEntries({ workspaceSlug, projec
     <div className="flex flex-col gap-3 text-13">
       {data.editable && !form && (
         <div>
-          <button type="button" className={button} onClick={() => setForm("manual")}>
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              setOffset(0);
+              setForm("manual");
+            }}
+          >
             {copy.add}
           </button>
         </div>

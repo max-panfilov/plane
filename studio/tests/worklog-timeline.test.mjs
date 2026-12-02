@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectRevisions, mergeTimeHistory } from "../../apps/web/components/studio-time/timeline.ts";
+import { distinctRevisions, mergeTimeHistory } from "../../apps/web/components/studio-time/timeline.ts";
 
 const native = [
   { id: "n1", activity_type: "ACTIVITY", created_at: "2026-12-02T09:00:00Z" },
@@ -21,17 +21,13 @@ test("merge native events and worklog revisions in either chronological order", 
   assert.equal(native.length, 2);
 });
 
-test("read every audit page once and deduplicate overlapping rows", async () => {
-  const visited = [];
-  const records = await collectRevisions(async (offset) => {
-    visited.push(offset);
-    return offset === 0
-      ? { history: [{ id: 3 }, { id: 2 }], next: 2 }
-      : { history: [{ id: 2 }, { id: 1 }], next: null };
-  });
-  assert.deepEqual(visited, [0, 2]);
+test("overlapping history pages contribute each event once", () => {
+  const pages = [
+    { history: [{ id: 3 }, { id: 2 }], next: 2 },
+    { history: [{ id: 2 }, { id: 1 }], next: null },
+  ];
   assert.deepEqual(
-    records.map((row) => row.id),
+    distinctRevisions(pages).map((row) => row.id),
     [3, 2, 1]
   );
 });
