@@ -5,6 +5,7 @@
  */
 
 // components
+import { RunningClock } from "@/components/studio-time/clock";
 import { observer } from "mobx-react";
 import { useParams, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -89,6 +90,7 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
             </span>
           </IconButton>
         </Tooltip>
+        <RunningClock />
         <HelpMenuRoot />
         <UserMenuRoot />
       </div>

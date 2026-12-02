@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { IssueTimePanel } from "@/components/studio-time/panel";
 import React from "react";
 // plane imports
 import type { TIssueServiceType, TWorkItemWidgets } from "@plane/types";
@@ -36,6 +37,7 @@ export function IssueDetailWidgets(props: Props) {
   return (
     <>
       <div className="flex flex-col gap-6">
+        <IssueTimePanel key={issueId} workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
         <IssueDetailWidgetActionButtons
           workspaceSlug={workspaceSlug}
           projectId={projectId}

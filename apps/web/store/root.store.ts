@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { StudioClockStore } from "./studio-clock.store";
 import { enableStaticRendering } from "mobx-react";
 // plane imports
 import { FALLBACK_LANGUAGE, setLanguage } from "@plane/i18n";
@@ -73,6 +74,7 @@ import type { IWorkspaceRootStore } from "./workspace";
 enableStaticRendering(typeof window === "undefined");
 
 export class CoreRootStore {
+  studioClock = new StudioClockStore();
   workspaceRoot: IWorkspaceRootStore;
   projectRoot: IProjectRootStore;
   memberRoot: IMemberRootStore;
@@ -138,6 +140,7 @@ export class CoreRootStore {
   }
 
   resetOnSignOut() {
+    this.studioClock.disconnect();
     // handling the system theme when user logged out from the app
     localStorage.setItem("theme", "system");
     void setLanguage(FALLBACK_LANGUAGE);

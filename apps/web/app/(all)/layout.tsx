@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { ClockSession } from "@/components/studio-time/clock";
 import { Outlet } from "react-router";
 import type { Route } from "./+types/layout";
 import { PreloadResources } from "./layout.preload";
@@ -17,6 +18,7 @@ export default function AppLayout() {
   return (
     <>
       <PreloadResources />
+      <ClockSession />
       <Outlet />
     </>
   );

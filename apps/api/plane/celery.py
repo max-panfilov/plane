@@ -44,6 +44,10 @@ app = Celery("plane")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 
 app.conf.beat_schedule = {
+    "studio-close-inaccessible-timers": {
+        "task": "plane.studio_time.tasks.close_inaccessible_timers",
+        "schedule": crontab(minute="*"),
+    },
     # Intra day recurring jobs
     "check-every-five-minutes-to-send-email-notifications": {
         "task": "plane.bgtasks.email_notification_task.stack_email_notification",
