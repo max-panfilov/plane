@@ -21,7 +21,7 @@ for i in {1..60}; do docker exec "$fixture-db" pg_isready -qh /var/run/postgresq
 manage=(docker run --rm --network "$fixture" -e DATABASE_URL=postgresql://postgres:fixture@db/plane \
   -e REDIS_URL=redis://cache:6379/0 -e SECRET_KEY=isolated-ci -e WEB_URL=http://testserver "$api" python manage.py)
 "${manage[@]}" makemigrations --check --dry-run
-"${manage[@]}" test plane.studio_time.tests --noinput > "$release/time-api-tests.log" 2>&1 || { tail -50 "$release/time-api-tests.log"; exit 1; }
+"${manage[@]}" test plane.studio_time.tests plane.authentication.test_studio --noinput > "$release/time-api-tests.log" 2>&1 || { tail -50 "$release/time-api-tests.log"; exit 1; }
 tail -5 "$release/time-api-tests.log"
 docker image inspect --format '{{.Id}}' "$api" > "$release/tested.api-image-id.tmp"
 mv "$release/tested.api-image-id.tmp" "$release/tested.api-image-id"
